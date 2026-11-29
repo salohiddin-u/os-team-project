@@ -32,5 +32,22 @@ auctions = {
     2: Auction(2, "PC", 3500, 1200, 0, None, "active", "11:00:00 11-12-2026", "11:02:00 11-12-2026"),
 }
 
+clients = {}
+bids = {}
+
+date_time_format = "%H:%M:%S %d-%m-%Y"
+
+server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server.bind(("localhost", 1111))
+
+server.listen()
 
 
+
+def handle_user(conn, addr):
+    pass
+
+while True:
+    conn, addr = server.accept()
+    thread = threading.Thread(target=handle_user, args=(conn, addr))
+    thread.start()
