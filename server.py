@@ -4,7 +4,7 @@ from datetime import datetime
 import time
 
 class Auction:
-    def __init__(self, auction_id, name, max_price, start_price, highest_bid, highest_bidder, status, start_time, end_time):
+    def __init__(self, auction_id, name, max_price, start_price, highest_bid, highest_bidder, status, start_time, end_time, participants=[]):
         self.auction_id = auction_id
         self.name = name
         self.max_price = max_price
@@ -14,6 +14,7 @@ class Auction:
         self.status = status
         self.start_time = start_time
         self.end_time = end_time
+        self.participants = participants
 
 class Bid:
     def __init__(self, client, auction, bid_amount):
@@ -42,10 +43,57 @@ server.bind(("localhost", 1111))
 
 server.listen()
 
+def send_message(message, client):
+    client.conn.send(message.encode())
 
+def announce(message):
+    for client in clients.values():
+        send_message("ANNOUNCMENT: " + message, client)
 
 def handle_user(conn, addr):
-    pass
+    username = conn.recv(1024).decode()
+    client = Client(username, conn, addr)
+    clients[username] = client
+    auctions_text = ""
+    for i, a in auctions.items():
+        start_date = datetime.strptime(a.start_time, date_time_format)
+        end_date = datetime.strptime(a.end_time, date_time_format)
+        now = datetime.now()
+        if start_date <= now <= end_date:
+            auctions_text += f"Auction #{i}\nName: {a.name}\nStarting price: {a.start_price}\nStart time: {a.start_time}\nEnd time: {a.end_time}\n\n"
+
+    send_message(auctions_text, client)
+    choice = int(client.conn.recv(1024).decode())
+    auction = auctions[choice]
+    auction.participants.append(client)
+    send_message(f"Your choice Auction #{choice}\nMax bid is {auction.highest_bid}\nEnter your bid >>>", client)
+    
+    bid = client.conn.recv(1024).decode()
+    if int(bid) >= auction.max_price:
+        for c in clients.values():
+            send_message("Sold", c)
+    while int(bid)<auction.highest_bid:
+        send_message(f"Enter higher value than current highest bid ({auction.highest_bid})", client)
+        bid = int(client.conn.recv(1024).decode())
+    auction.highest_bid = bid
+    auction.highest_bidder = client
+    bids.setdefault(choice, []).append(Bid(client, auction, bid))
+
+def close_auction():
+    while True:
+        for i, a in auctions.items():
+            if a.status != "closed":
+                end_date = datetime.strptime(a.end_time, date_time_format)
+                now = datetime.now()
+                if now >= end_date:
+                    if a.highest_bid:
+                        announce(f"{a.highest_bidder.username} won the Auction #{a.auction_id}")
+                    a.status = "closed"
+                    announce(f"{a.auction_id} is closed.")
+        time.sleep(1)
+
+auctions_thread = threading.Thread(target=close_auction)
+auctions_thread.start()
 
 while True:
     conn, addr = server.accept()
