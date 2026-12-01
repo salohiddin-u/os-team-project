@@ -44,11 +44,18 @@ server.bind(("localhost", 1111))
 server.listen()
 
 def send_message(message, client):
-    client.conn.send(message.encode())
+    client.conn.send((message+"\n").encode())
 
 def announce(message):
     for client in clients.values():
         send_message("ANNOUNCMENT: " + message, client)
+
+def close_auction(auction, is_sold):
+    auction.status = "closed"
+    message = f"Auction #{auction.auction_id} is closed."
+    if is_sold:
+        message+=f"\nStatus: Sold"
+    announce(message)
 
 def handle_user(conn, addr):
     username = conn.recv(1024).decode()
@@ -65,34 +72,41 @@ def handle_user(conn, addr):
     send_message(auctions_text, client)
     choice = int(client.conn.recv(1024).decode())
     auction = auctions[choice]
-    auction.participants.append(client)
+    if client not in auction.participants:
+        auction.participants.append(client)
     send_message(f"Your choice Auction #{choice}\nMax bid is {auction.highest_bid}\nEnter your bid >>>", client)
     
     bid = client.conn.recv(1024).decode()
-    if int(bid) >= auction.max_price:
-        for c in clients.values():
-            send_message("Sold", c)
+    
     while int(bid)<auction.highest_bid:
         send_message(f"Enter higher value than current highest bid ({auction.highest_bid})", client)
         bid = int(client.conn.recv(1024).decode())
+
+    if int(bid) >= auction.max_price:
+        for c in clients.values():
+            send_message("Sold", c)
+            close_auction(auction)
+    
     auction.highest_bid = bid
     auction.highest_bidder = client
     bids.setdefault(choice, []).append(Bid(client, auction, bid))
 
-def close_auction():
+def timer():
     while True:
         for i, a in auctions.items():
             if a.status != "closed":
                 end_date = datetime.strptime(a.end_time, date_time_format)
                 now = datetime.now()
                 if now >= end_date:
+                    is_sold = False
                     if a.highest_bid:
+                        is_sold = True
                         announce(f"{a.highest_bidder.username} won the Auction #{a.auction_id}")
-                    a.status = "closed"
-                    announce(f"{a.auction_id} is closed.")
+                    
+                    close_auction(a, is_sold)
         time.sleep(1)
 
-auctions_thread = threading.Thread(target=close_auction)
+auctions_thread = threading.Thread(target=timer)
 auctions_thread.start()
 
 while True:
