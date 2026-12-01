@@ -1,36 +1,51 @@
- 
 import socket
 import threading
 
+HOST = "localhost"
+PORT = 1111
 
-def receive_messages(sock):
+
+def receive(sock):
+    buffer = ""
     while True:
         try:
-           data = sock.recv(1024).decode('utf-8')
-           if not data:
-              break
-           print(data)
-        except:
-           print("\nConnection to the server was lost.")
-           break
+            data = sock.recv(1024).decode()
+        except OSError:
+            break
+        if not data:
+            print("\n[Disconnected from server]")
+            break
+        buffer += data
+        while "\n" in buffer:
+            line, buffer = buffer.split("\n", 1)
+            print(line, flush=True)
+        # Print any trailing prompt that doesn't end with '\n'
+        if buffer:
+            print(buffer, end="", flush=True)
+            buffer = ""
 
-        
+
+def main():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.connect((HOST, PORT))
+
+    username = input("Username: ")
+    sock.send(username.encode())
+
+    thread = threading.Thread(target=receive, args=(sock,), daemon=True)
+    thread.start()
+
+    try:
+        while thread.is_alive():
+            message = input()
+            sock.send(message.encode())
+            if message == "/exit":
+                break
+    except (KeyboardInterrupt, EOFError, OSError):
+        pass
+    finally:
+        sock.close()
 
 
-client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-client_socket.connect(("localhost", 1111))
-
-print("Connected to server!")
-print("Commands: LOGIN name | ADD item price | LIST | BID item amount | REMOVE item | QUIT")
-
-threading.Thread(target=receive_messages, args=(client_socket,), daemon=True).start()
-
-while True:
-    message = input("> ").strip()
-    if message == "":
-        continue
-    if message.upper() == "QUIT":
-        break
-    client_socket.send((message + "\n").encode())
-
-client_socket.close()
+if __name__ == "__main__":
+    main()

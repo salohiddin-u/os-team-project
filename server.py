@@ -33,8 +33,8 @@ class Client:
         return self.username
 
 auctions = {
-    1: Auction(1, "Laptop", 3000, 1000, 0, None, "active", False, "11:00:00 11-12-2026", "11:30:00 11-12-2026", []),
-    2: Auction(2, "PC", 3500, 1200, 0, None, "active", False, "11:00:00 11-12-2026", "11:02:00 11-12-2026", []),
+    1: Auction(1, "Laptop", 3000, 1000, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 02-12-2026", []),
+    2: Auction(2, "PC", 3500, 1200, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 02-12-2026", []),
 }
 
 clients = {}
@@ -48,7 +48,7 @@ server.bind(("localhost", 1111))
 server.listen()
 
 def send_message(message, client):
-    client.conn.send((message+"\n").encode())
+    client.conn.send(("\n"+message).encode())
 
 def recv_message(conn):
     message = conn.recv(1024).decode()
@@ -59,7 +59,14 @@ def recv_message(conn):
 def announce(message):
     for client in clients.values():
         try:
-            send_message("ANNOUNCEMENT: " + message, client)
+            send_message("==============\n" + message+"\n==============\n", client)
+        except:
+            print(f"ERROR: Couldn't send to {client.username}")
+
+def announce_participants(message, auction):
+    for client in auction.participants:
+        try:
+            send_message("==============\n" + message+"\n==============\n", client)
         except:
             print(f"ERROR: Couldn't send to {client.username}")
 
@@ -111,13 +118,17 @@ def handle_user(conn, addr):
             while True:
                 auctions_text = ""
                 for i, a in auctions.items():
-                    start_date = datetime.strptime(a.start_time, date_time_format)
-                    end_date = datetime.strptime(a.end_time, date_time_format)
-                    now = datetime.now()
-                    if start_date <= now <= end_date:
+                    is_avail, _= check_auction(i)
+                    if is_avail:
                         auctions_text += f"Auction #{i}\nName: {a.name}\nStarting price: {a.start_price}\nStart time: {a.start_time}\nEnd time: {a.end_time}\nStatus: {a.status}\n\n"
+                
+                if not auctions_text:
+                    send_message("No active auctions right now. Press Enter to refresh...", client)
+                    recv_message(client.conn)
+                    continue
 
-                send_message(auctions_text, client)
+                send_message((auctions_text + "Enter auction ID to join: "), client)
+
                 choice = is_digit(client, recv_message(client.conn))
                 is_available, error = check_auction(choice)
                 if not is_available:
@@ -125,35 +136,44 @@ def handle_user(conn, addr):
                     continue
 
                 auction = auctions[choice]
-
-                if client not in auction.participants:
-                    auction.participants.append(client)
-                send_message(f"Your choice Auction #{choice}\nHighest bid is {auction.highest_bid}\nEnter your bid >>>", client)
-
-                bid = is_digit(client, recv_message(client.conn))
                 while True:
-                    if not bid > auction.highest_bid:
-                        send_message(f"Enter higher value than current highest bid ({auction.highest_bid})", client)
-                        bid = is_digit(client, recv_message(client.conn))
-                    elif bid < auction.start_price:
-                        send_message(f"Enter higher value than starting price ({auction.start_price})", client)
-                        bid = is_digit(client, recv_message(client.conn))
-                    else:    
+                    is_available, error = check_auction(choice)
+
+                    if not is_available:
+                        send_message(error, client)
                         break
-                
-                is_available, error = check_auction(choice)
-                if not is_available:
-                    send_message(error, client)
-                    continue
-                auction.highest_bidder = client
-                
-                if bid >= auction.max_price:
-                    announce(f"{auction.highest_bidder.username} won the Auction #{auction.auction_id}. \nWinner: {auction.highest_bidder}\nFinal price: {auction.max_price}")
-                    close_auction(auction, True)
-                
-                auction.highest_bid = auction.max_price
-                bids.setdefault(choice, []).append(Bid(client, auction, bid))
-                
+                    if client not in auction.participants:
+                        auction.participants.append(client)
+                    send_message(f"Your choice Auction #{choice}\nHighest bid is {auction.highest_bid}\nEnter your bid >>> ", client)
+
+                    bid = is_digit(client, recv_message(client.conn))
+                    while True:
+                        if not bid > auction.highest_bid:
+                            send_message(f"Enter higher value than current highest bid ({auction.highest_bid})", client)
+                            bid = is_digit(client, recv_message(client.conn))
+                        elif bid < auction.start_price:
+                            send_message(f"Enter higher value than starting price ({auction.start_price})", client)
+                            bid = is_digit(client, recv_message(client.conn))
+                        else:    
+                            break
+                    
+                    is_available, error = check_auction(choice)
+                    if not is_available:
+                        send_message(error, client)
+                        break
+                    auction.highest_bidder = client
+                    
+                    if bid >= auction.max_price:
+                        auction.highest_bid = auction.max_price
+                        close_auction(auction, True)
+                        announce(f"Auction #{auction.auction_id}. \nWinner: {auction.highest_bidder}\nFinal price: {auction.max_price}")
+                        break
+                    
+                    auction.highest_bid = bid
+                    announce_participants(f"New bid on #{auction.auction_id}: {bid} by {client.username}", auction)
+                    bids.setdefault(choice, []).append(Bid(client, auction, bid))
+                    
+                    
         except Exception as e:
             print(f"Client {username} disconnected. Reason: {e}")
             try:
