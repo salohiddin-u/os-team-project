@@ -161,6 +161,10 @@ def handle_user(conn, addr):
                     if not is_available:
                         send_message(error, client)
                         break
+
+                    if auction.highest_bidder:
+                        send_message(f"OUTBID: Your bid on Auction #{auction.auction_id} ({auction.name}) was beaten. New highest bid: {bid} by {client}. Enter a higher bid to stay in the auction.", auction.highest_bidder)
+
                     auction.highest_bidder = client
                     
                     if bid >= auction.max_price:
