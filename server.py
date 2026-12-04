@@ -4,10 +4,9 @@ from datetime import datetime
 import time
 
 class Auction:
-    def __init__(self, auction_id, name, max_price, start_price, highest_bid, highest_bidder, status, is_sold, start_time, end_time, participants, bid_increment):
+    def __init__(self, auction_id, name, start_price, highest_bid, highest_bidder, status, is_sold, start_time, end_time, participants, bid_increment):
         self.auction_id = auction_id
         self.name = name
-        self.max_price = max_price
         self.start_price = start_price
         self.highest_bid = highest_bid
         self.highest_bidder = highest_bidder
@@ -36,8 +35,8 @@ class Client:
         return self.username
 
 auctions = {
-    1: Auction(1, "Laptop", 3000, 1000, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 03-12-2026", [], 20),
-    2: Auction(2, "PC", 3500, 1200, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 03-12-2026", [], 10),
+    1: Auction(1, "Laptop", 1000, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 05-12-2026", [], 20),
+    2: Auction(2, "PC", 1200, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 05-12-2026", [], 10),
 }
 
 clients = {}
@@ -176,13 +175,35 @@ def handle_user(conn, addr):
                     if auction.highest_bid:
                         highest_bidder_max_bid = get_max_bid(auction, auction.highest_bidder)
                         bid_increment = auction.bid_increment
-                        if max_bid > highest_bidder_max_bid:
+                        if client == auction.highest_bidder:
+                            if max_bid<=highest_bidder_max_bid:
+                                send_message(f"Enter higher bid than your current max bid ({highest_bidder_max_bid}) ", client)
+                            else:
+                                bid = Bid(client, auction, auction.highest_bid, max_bid, datetime.now())
+                                bids[auction.auction_id].append(bid)
+                                send_message(f"Your max bid has been updated to {max_bid}.", client)
+
+                        elif max_bid > highest_bidder_max_bid:                                
                             bid_amount = min(max_bid, highest_bidder_max_bid + bid_increment)
                             send_message(f"OUTBID: {username} beat your bid with {bid_amount}", auction.highest_bidder)
                             auction.highest_bidder = client
                             auction.highest_bid = bid_amount
                             bid = Bid(client, auction, bid_amount, max_bid, datetime.now())
                             bids[auction.auction_id].append(bid)
+                            announce_participants(f"New bid: {bid_amount} by {auction.highest_bidder}", auction)
+                        elif max_bid<=auction.highest_bid:
+                            send_message(f"Enter higher bid than current highest bid ({auction.highest_bid})", client)
+                        else:
+                            bid_amount = min(highest_bidder_max_bid, max_bid + bid_increment)
+                            auction.highest_bid = bid_amount
+                            bids[auction.auction_id].append(Bid(client, auction, max_bid, max_bid, datetime.now()))
+                            bid = Bid(auction.highest_bidder, auction, bid_amount, highest_bidder_max_bid, datetime.now())
+                            bids[auction.auction_id].append(bid)
+                            announce_participants(f"New bid: {bid_amount} by {auction.highest_bidder}", auction)
+                            send_message(f"OUTBID: {auction.highest_bidder} beat your bid with {bid_amount}", client)
+
+                            
+
                     else:
                         if max_bid>=auction.start_price:
                             bid_amount = auction.start_price
@@ -190,6 +211,9 @@ def handle_user(conn, addr):
                             auction.highest_bid = bid_amount
                             auction.highest_bidder = client
                             bids[auction.auction_id].append(bid)
+                            announce_participants(f"New bid: {bid_amount} by {auction.highest_bidder}", auction)
+
+
                         else:
                             send_message("Enter higher bid than start price", client)
 
