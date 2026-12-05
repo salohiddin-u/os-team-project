@@ -35,8 +35,8 @@ class Client:
         return self.username
 
 auctions = {
-    1: Auction(1, "Laptop", 1000, 0, None, "active", False, "11:00:00 01-12-2026", "15:08:00 09-12-2026", [], 20),
-    2: Auction(2, "PC", 1200, 0, None, "active", False, "11:00:00 01-12-2026", "15:08:00 09-12-2026", [], 10),
+    1: Auction(1, "Laptop", 1000, 0, None, "active", False, "11:00:00 01-12-2026", "16:42:00 09-12-2026", [], 20),
+    2: Auction(2, "PC", 1200, 0, None, "active", False, "11:00:00 01-12-2026", "16:40:00 09-12-2026", [], 10),
 }
 
 clients = {}
@@ -45,7 +45,7 @@ bids = {}
 date_time_format = "%H:%M:%S %d-%m-%Y"
 
 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-server.bind(("localhost", 1111))
+server.bind(("10.77.151.19", 1111))
 
 server.listen()
 
@@ -82,23 +82,23 @@ def close_auction(auction, is_sold):
     message = f"Auction #{auction.auction_id} is closed.\nIs sold: {auction.is_sold}"
     if is_sold:
         message+=f"\nWinner: {auction.highest_bidder}\nFinal price: {auction.highest_bid}"
-        send_message(f"\nYou won the auction #{auction.auction_id}.", auction.highest_bidder)
+        send_message(f"\nYou won the auction #{auction.auction_id}", auction.highest_bidder)
     
     announce(message)
 
 def check_auction(choice):
     auction = auctions.get(choice)
     if not auction:
-        return False, f"Auction #{choice} does not exist."
+        return False, f"Auction #{choice} does not exist"
 
     start_date = datetime.strptime(auction.start_time, date_time_format)
     end_date = datetime.strptime(auction.end_time, date_time_format)
     now = datetime.now()
 
     if auction.is_sold or auction.status != "active" or now > end_date:
-        return False, f"Auction #{choice} is closed."
+        return False, f"Auction #{choice} is closed"
     if now < start_date:
-        return False, f"Auction #{choice} has not started yet."
+        return False, f"Auction #{choice} has not started yet"
 
     return True, ""
 

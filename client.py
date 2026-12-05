@@ -3,7 +3,7 @@ import threading
 
 
 client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-client.connect(("localhost", 1111))
+client.connect(("", 1111))
 
 def receive():
     while True:
