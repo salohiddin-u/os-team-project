@@ -1,51 +1,40 @@
 import socket
 import threading
 
-HOST = "localhost"
-PORT = 1111
 
+client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+client.connect(("localhost", 1111))
 
-def receive(sock):
-    buffer = ""
+def receive():
     while True:
         try:
-            data = sock.recv(1024).decode()
-        except OSError:
+            message = client.recv(1024).decode()
+        except:
             break
-        if not data:
+        if not message:
             print("\n[Disconnected from server]")
             break
-        buffer += data
-        while "\n" in buffer:
-            line, buffer = buffer.split("\n", 1)
-            print(line, flush=True)
-        # Print any trailing prompt that doesn't end with '\n'
-        if buffer:
-            print(buffer, end="", flush=True)
-            buffer = ""
+        print(message, end=" ", flush=True)
 
+print("Enter your username: ", end="", flush=True)
+receive_thread = threading.Thread(target=receive)
+receive_thread.start()
 
-def main():
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.connect((HOST, PORT))
+while True:
+    try:
+        message = input()
+    except:
+        message = "/exit"
 
-    username = input("Username: ")
-    sock.send(username.encode())
-
-    thread = threading.Thread(target=receive, args=(sock,), daemon=True)
-    thread.start()
+    if not message:
+        continue
 
     try:
-        while thread.is_alive():
-            message = input()
-            sock.send(message.encode())
-            if message == "/exit":
-                break
-    except (KeyboardInterrupt, EOFError, OSError):
-        pass
-    finally:
-        sock.close()
+        client.send(message.encode())
+    except:
+        break
 
+    if message == "/exit":
+        break
 
-if __name__ == "__main__":
-    main()
+client.close()
