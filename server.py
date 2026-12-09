@@ -35,8 +35,8 @@ class Client:
         return self.username
 
 auctions = {
-    1: Auction(1, "Laptop", 1000, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 05-12-2026", [], 20),
-    2: Auction(2, "PC", 1200, 0, None, "active", False, "11:00:00 01-12-2026", "00:30:00 05-12-2026", [], 10),
+    1: Auction(1, "Laptop", 1000, 0, None, "active", False, "11:00:00 01-12-2026", "15:08:00 09-12-2026", [], 20),
+    2: Auction(2, "PC", 1200, 0, None, "active", False, "11:00:00 01-12-2026", "15:08:00 09-12-2026", [], 10),
 }
 
 clients = {}
@@ -107,6 +107,8 @@ def is_digit(client, response):
     while True:
         if response.isdigit() and int(response) > 0:
             return int(response)
+        elif response == "/menu":
+            return "menu"
         send_message("Please enter a positive whole number", client)
         response = recv_message(client.conn)
 
@@ -165,9 +167,11 @@ def handle_user(conn, addr):
                         break
                     if client not in auction.participants:
                         auction.participants.append(client)
-                    send_message(f"Your choice Auction #{choice}\nCurrent highest bid is {auction.highest_bid}\nEnter your max bid >>> ", client)
+                    send_message(f"Your choice Auction #{choice}\nCurrent highest bid is {auction.highest_bid}\nEnter your max bid (type '/menu' to back the menu) >>> ", client)
                     max_bid = is_digit(client, recv_message(client.conn))
-
+                    if max_bid == "menu":
+                        send_message(f"Back to menu, but you are still participating in Auction #{auction.auction_id}", client)
+                        break
                     is_available, error = check_auction(choice)
                     if not is_available:
                         send_message(error, client)
